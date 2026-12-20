@@ -297,13 +297,17 @@
     if (session.graded[idx] || !session.answers[idx]) return;
     session.graded[idx] = true;
     markStat(session, idx, session.answers[idx] === session.items[idx].q.a);
+    /* 오답은 세션을 마치지 않아도 즉시 오답묶음에 저장한다. */
+    if (session.answers[idx] !== session.items[idx].q.a) addWrong(session.items[idx].examId, session.items[idx].q.no);
     renderQuestion();
   }
 
   function goPrev() {
+    if (!session) return;
     if (session.idx > 0) { session.idx--; renderQuestion(); }
   }
   function goNext() {
+    if (!session) return;
     if (session.idx < session.items.length - 1) { session.idx++; renderQuestion(); }
     else finishSession();
   }
@@ -313,20 +317,23 @@
 
   function finishSession() {
     var s = session;
-    var total = s.items.length;
+    var total = 0;
     var ok = 0;
     lastWrongs = [];
     s.items.forEach(function (it, i) {
       var sel = s.answers[i];
+      /* 미응답 문항은 오답·총점·이력 집계에서 제외한다. */
+      if (!sel) return;
+      total++;
       if (sel === it.q.a) ok++;
       else {
-        lastWrongs.push({ it: it, sel: sel || 0 });
+        lastWrongs.push({ it: it, sel: sel });
         addWrong(it.examId, it.q.no);
       }
-      if (sel && !s.graded[i]) markStat(s, i, sel === it.q.a);
+      if (!s.graded[i]) markStat(s, i, sel === it.q.a);
     });
 
-    $("res-pct").textContent = Math.round(ok / total * 100) + "%";
+    $("res-pct").textContent = (total ? Math.round(ok / total * 100) : 0) + "%";
     $("res-frac").textContent = ok + " / " + total + "문항 정답";
     $("res-total").textContent = String(total);
     $("res-ok").textContent = String(ok);
@@ -425,7 +432,7 @@
     }
     $("list-back").addEventListener("click", function () { show("screen-home"); });
     $("solve-quit").addEventListener("click", function () {
-      if (confirm("풀이를 종료할까요? 진행 중이던 문제 기록은 저장되지 않습니다.")) {
+      if (confirm("풀이를 종료할까요? 채점된 오답·통계는 저장되지만, 지금 풀던 진행 상태는 저장되지 않습니다.")) {
         session = null;
         show("screen-home");
       }
