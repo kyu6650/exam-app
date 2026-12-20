@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="기출연습">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
+<title>기출문제 연습</title>
+<style>
+  :root {
+    --ink: #111111;
+    --sub: #6b6b6b;
+    --line: #e2e2e2;
+    --bg: #ffffff;
+    --soft: #f5f6f8;
+    --ok: #1a7f37;
+    --ok-bg: #e6f4ea;
+    --no: #c62828;
+    --no-bg: #fdecea;
+    --accent: #1b5ed1;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    font-size: 17px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  .screen { display: none; min-height: 100vh; }
+  .screen.on { display: block; }
+  .wrap {
+    max-width: 720px; margin: 0 auto;
+    padding: 16px 16px calc(24px + var(--safe-bottom));
+  }
+  .pad-top { padding-top: calc(16px + var(--safe-top)); }
+
+  h1 { font-size: 24px; margin: 8px 0 4px; }
+  .desc { color: var(--sub); font-size: 15px; margin: 0 0 20px; }
+
+  .btn {
+    display: block; width: 100%;
+    border: 1px solid var(--line); border-radius: 12px;
+    background: var(--bg); color: var(--ink);
+    font-size: 17px; font-weight: 600;
+    padding: 15px 16px; margin-bottom: 10px;
+    text-align: left; cursor: pointer;
+    min-height: 52px;
+  }
+  .btn:active { background: var(--soft); }
+  .btn .sub { display: block; font-size: 14px; font-weight: 400; color: var(--sub); margin-top: 2px; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; text-align: center; }
+  .btn.primary:active { opacity: .85; background: var(--accent); }
+  .btn.danger { color: var(--no); text-align: center; }
+  .btn.ghost { text-align: center; color: var(--accent); border-color: transparent; }
+
+  .crumb {
+    display: flex; align-items: center; gap: 8px;
+    padding: calc(12px + var(--safe-top)) 16px 12px;
+    max-width: 720px; margin: 0 auto;
+    border-bottom: 1px solid var(--line);
+  }
+  .crumb .back {
+    border: none; background: none; color: var(--accent);
+    font-size: 17px; padding: 8px 10px; cursor: pointer;
+    min-height: 44px;
+  }
+  .crumb .title { font-size: 18px; font-weight: 700; }
+  .list-item { border-bottom: 1px solid var(--line); }
+  .list-item .btn { border: none; border-radius: 0; margin: 0; }
+</style>
+<style>
+  /* 풀이 화면 */
+  .topbar {
+    position: sticky; top: 0; z-index: 5;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+    padding: calc(8px + var(--safe-top)) 12px 8px;
+    display: flex; align-items: center; justify-content: space-between;
+    max-width: 720px; margin: 0 auto;
+  }
+  .topbar .quit {
+    border: none; background: none; color: var(--sub);
+    font-size: 16px; padding: 8px 10px; cursor: pointer; min-width: 44px; min-height: 44px;
+  }
+  .progress { font-size: 17px; font-weight: 700; letter-spacing: .5px; }
+  .qmeta { font-size: 14px; color: var(--sub); margin: 14px 0 8px; }
+  .qtext { font-size: 18px; white-space: pre-wrap; margin: 0 0 10px; }
+  .qdata {
+    color: var(--sub); font-size: 14px;
+    white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6;
+    background: var(--soft); border-radius: 8px;
+    padding: 10px 12px; margin: 0 0 14px;
+  }
+  .opt {
+    display: flex; align-items: flex-start; gap: 10px;
+    border: 1px solid var(--line); border-radius: 12px;
+    padding: 13px 14px; margin-bottom: 10px;
+    min-height: 52px; cursor: pointer;
+    user-select: none; -webkit-user-select: none;
+    font-size: 16px;
+  }
+  .opt .num {
+    flex: 0 0 26px; height: 26px; border-radius: 50%;
+    border: 1px solid var(--line); color: var(--sub);
+    font-size: 14px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    margin-top: 1px;
+  }
+  .opt .txt { flex: 1; white-space: pre-wrap; word-break: break-word; }
+  .opt.sel { border-color: var(--accent); background: #eef4ff; }
+  .opt.sel .num { border-color: var(--accent); color: var(--accent); background: #fff; }
+  .opt.ok { border-color: var(--ok); background: var(--ok-bg); }
+  .opt.ok .num { border-color: var(--ok); color: #fff; background: var(--ok); }
+  .opt.no { border-color: var(--no); background: var(--no-bg); }
+  .opt.no .num { border-color: var(--no); color: #fff; background: var(--no); }
+  .opt.lock { pointer-events: none; }
+  .feedback { font-size: 15px; font-weight: 700; min-height: 22px; margin: 12px 0 0; }
+  .feedback.ok { color: var(--ok); }
+  .feedback.no { color: var(--no); }
+  .expl { border: 1px solid var(--line); border-radius: 10px; background: var(--soft); margin-top: 6px; overflow: hidden; }
+  .expl-head { width: 100%; border: 0; background: transparent; color: var(--ink); font-size: 15px; font-weight: 700; padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; }
+  .expl-arrow { color: var(--sub); transition: transform .15s; }
+  .expl.open .expl-arrow { transform: rotate(180deg); }
+  .expl-body { display: none; padding: 0 14px 12px; font-size: 14px; color: var(--sub); line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+  .expl.open .expl-body { display: block; }
+  .navrow {
+    display: flex; gap: 10px; margin-top: 14px;
+  }
+  .navrow .btn { text-align: center; }
+  .navrow .btn[disabled] { opacity: .4; }
+  #btn-confirm[disabled] { opacity: .4; cursor: default; }
+
+  /* 결과 화면 */
+  .score-big { text-align: center; padding: 26px 0 8px; }
+  .score-big .pct { font-size: 44px; font-weight: 800; }
+  .score-big .frac { font-size: 18px; color: var(--sub); margin-top: 4px; }
+  .stat-row { display: flex; gap: 10px; margin: 14px 0 20px; }
+  .stat-box {
+    flex: 1; border: 1px solid var(--line); border-radius: 12px;
+    text-align: center; padding: 12px 6px;
+  }
+  .stat-box .v { font-size: 22px; font-weight: 800; }
+  .stat-box .k { font-size: 13px; color: var(--sub); margin-top: 2px; }
+  .stat-box.ok .v { color: var(--ok); }
+  .stat-box.no .v { color: var(--no); }
+  .wrong-item {
+    border: 1px solid var(--line); border-radius: 12px;
+    padding: 12px 14px; margin-bottom: 10px; font-size: 15px;
+  }
+  .wrong-item .wq { white-space: pre-wrap; margin: 6px 0; }
+  .wrong-item .wa { color: var(--sub); font-size: 14px; }
+  .wrong-item .wa b.r { color: var(--no); }
+  .wrong-item .wa b.g { color: var(--ok); }
+  .sec-title { font-size: 17px; font-weight: 700; margin: 18px 0 10px; }
+
+  /* 이력 화면 */
+  .hist-item {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    border-bottom: 1px solid var(--line); padding: 13px 2px;
+  }
+  .hist-item .hl { font-weight: 600; font-size: 16px; }
+  .hist-item .ht { font-size: 13px; color: var(--sub); margin-top: 2px; }
+  .hist-item .hs { font-weight: 800; font-size: 17px; white-space: nowrap; }
+  .empty { color: var(--sub); text-align: center; padding: 40px 0; }
+</style>
+</head>
+<body>
+  <!-- 홈 -->
+  <div class="screen on" id="screen-home">
+    <div class="wrap pad-top">
+      <h1>기출문제 연습</h1>
+      <p class="desc">조건을 골라 한 문제씩 연습하세요.</p>
+      <button class="btn primary" data-mode="year">년도별 풀기</button>
+      <button class="btn" data-mode="subject">과목별 풀기</button>
+      <button class="btn" data-mode="type">유형별 풀기</button>
+      <button class="btn" data-mode="wrong">오답묶음 다시 풀기</button>
+      <div class="desc" id="wrong-count-hint"></div>
+      <button class="btn ghost" id="go-history">풀이 이력 보기</button>
+    </div>
+  </div>
+
+  <!-- 목록 -->
+  <div class="screen" id="screen-list">
+    <div class="topbar">
+      <button class="quit" id="list-back">‹ 뒤로</button>
+      <div class="progress" id="list-title"></div>
+      <span style="min-width:44px"></span>
+    </div>
+    <div class="wrap">
+      <div id="list-body"></div>
+    </div>
+  </div>
+
+  <!-- 풀이 -->
+  <div class="screen" id="screen-solve">
+    <div class="topbar">
+      <button class="quit" id="solve-quit">‹ 종료</button>
+      <div class="progress" id="solve-progress"></div>
+      <span style="min-width:44px"></span>
+    </div>
+    <div class="wrap">
+      <div class="qmeta" id="q-meta"></div>
+      <div class="qtext" id="q-text"></div>
+      <div class="qdata" id="q-data" style="display:none"></div>
+      <div id="q-opts"></div>
+      <button class="btn primary" id="btn-confirm" style="margin-top:4px" disabled>답안 확정</button>
+      <div class="navrow">
+        <button class="btn sub" id="btn-prev" style="flex:1">이전 문제</button>
+        <button class="btn sub" id="btn-next" style="flex:1">다음 문제</button>
+      </div>
+      <div class="feedback" id="q-feedback"></div>
+      <div class="expl" id="q-expl" style="display:none">
+        <button class="expl-head" id="expl-toggle" type="button">
+          <span class="expl-label">해설 보기</span><span class="expl-arrow">▾</span>
+        </button>
+        <div class="expl-body" id="expl-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 결과 -->
+  <div class="screen" id="screen-result">
+    <div class="wrap pad-top">
+      <h1>결과</h1>
+      <div class="score-big">
+        <div class="pct" id="res-pct"></div>
+        <div class="frac" id="res-frac"></div>
+      </div>
+      <div class="stat-row">
+        <div class="stat-box"><div class="v" id="res-total"></div><div class="k">전체 문제</div></div>
+        <div class="stat-box ok"><div class="v" id="res-ok"></div><div class="k">맞은 문제</div></div>
+        <div class="stat-box no"><div class="v" id="res-no"></div><div class="k">틀린 문제</div></div>
+      </div>
+      <div class="sec-title" id="res-wrong-title" style="display:none">오답 목록</div>
+      <div id="res-wrong"></div>
+      <button class="btn primary" id="res-retry-wrong">오답만 다시 풀기</button>
+      <button class="btn ghost" id="res-home">처음으로</button>
+    </div>
+  </div>
+
+  <!-- 이력 -->
+  <div class="screen" id="screen-history">
+    <div class="topbar">
+      <button class="quit" id="hist-back">‹ 뒤로</button>
+      <div class="progress">풀이 이력</div>
+      <button class="quit" id="hist-clear">초기화</button>
+    </div>
+    <div class="wrap">
+      <div id="hist-body"></div>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
