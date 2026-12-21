@@ -101,6 +101,10 @@
     background: var(--soft); border-radius: 8px;
     padding: 10px 12px; margin: 0 0 14px;
   }
+  .qimg {
+    display: block; max-width: 100%; height: auto;
+    border: 1px solid var(--line); border-radius: 8px; margin: 0 0 14px;
+  }
   .opt {
     display: flex; align-items: flex-start; gap: 10px;
     border: 1px solid var(--line); border-radius: 12px;
@@ -131,7 +135,13 @@
   .expl-head { width: 100%; border: 0; background: transparent; color: var(--ink); font-size: 15px; font-weight: 700; padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; }
   .expl-arrow { color: var(--sub); transition: transform .15s; }
   .expl.open .expl-arrow { transform: rotate(180deg); }
-  .expl-body { display: none; padding: 0 14px 12px; font-size: 14px; color: var(--sub); line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+  .expl-body { display: none; padding: 0 14px 12px; font-size: 14px; color: var(--sub); line-height: 1.6; word-break: break-word; }
+  .expl-body h4 { margin: 14px 0 6px; font-size: 14px; color: var(--ink); }
+  .expl-body h4:first-child { margin-top: 0; }
+  .expl-body p { margin: 0 0 8px; }
+  .expl-body .expl-lead { font-weight: 600; color: var(--ink); }
+  .expl-body ol, .expl-body ul { margin: 0 0 10px; padding-left: 22px; }
+  .expl-body li { margin: 0 0 5px; }
   .expl.open .expl-body { display: block; }
   .navrow {
     display: flex; gap: 10px; margin-top: 14px;
@@ -212,6 +222,7 @@
       <div class="qmeta" id="q-meta"></div>
       <div class="qtext" id="q-text"></div>
       <div class="qdata" id="q-data" style="display:none"></div>
+      <img id="q-img" class="qimg" style="display:none" alt="">
       <div id="q-opts"></div>
       <button class="btn primary" id="btn-confirm" style="margin-top:4px" disabled>답안 확정</button>
       <div class="navrow">

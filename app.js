@@ -9,6 +9,7 @@
   var LS_HIST = "jf_history_v1";
   var HIST_MAX = 50;
   var LS_STATS = "jf_stats_v1";
+  var LS_PROG = "jf_progress_v1";
 
   function $(id) { return document.getElementById(id); }
 
@@ -44,6 +45,59 @@
   function saveHistory(list) {
     if (list.length > HIST_MAX) list = list.slice(0, HIST_MAX);
     localStorage.setItem(LS_HIST, JSON.stringify(list));
+  }
+  /* ---------- 진행 중 세션 저장 (새로고침·종료 후 이어풀기) ---------- */
+  function loadProgress() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(LS_PROG) || "null");
+      if (!raw || raw.v !== 1 || !Array.isArray(raw.keys) || !raw.keys.length) return null;
+      if (typeof raw.idx !== "number" || !raw.answers || typeof raw.answers !== "object" ||
+          !raw.graded || typeof raw.graded !== "object") return null;
+      return raw;
+    } catch (e) { return null; }
+  }
+  function saveProgress() {
+    if (!session) return;
+    try {
+      localStorage.setItem(LS_PROG, JSON.stringify({
+        v: 1, label: session.label || "", idx: session.idx,
+        keys: session.items.map(function (it) { return it.examId + "#" + it.q.no; }),
+        answers: session.answers, graded: session.graded
+      }));
+    } catch (e) {}
+  }
+  function clearProgress() {
+    try { localStorage.removeItem(LS_PROG); } catch (e) {}
+  }
+  /* 저장된 진행을 현재 데이터로 검증해 복원한다. 실패 시 저장을 버리고 false. */
+  function restoreProgress() {
+    var prog = loadProgress();
+    if (!prog) return false;
+    var items = [];
+    for (var i = 0; i < prog.keys.length; i++) {
+      var parts = String(prog.keys[i]).split("#");
+      var q = parts.length === 2 ? findQ(parts[0], parseInt(parts[1], 10)) : null;
+      if (!q) { clearProgress(); return false; }
+      var e = examById(parts[0]);
+      items.push({ examId: parts[0], examLabel: e ? e.label : parts[0], q: q });
+    }
+    var answers = {}, graded = {};
+    Object.keys(prog.answers).forEach(function (k) {
+      var idx = parseInt(k, 10), v = prog.answers[k];
+      if (idx >= 0 && idx < items.length && typeof v === "number" && v >= 1 && v <= items[idx].q.o.length) {
+        answers[idx] = v;
+        if (prog.graded[k]) graded[idx] = true;
+      }
+    });
+    session = makeSession(items);
+    session.label = prog.label || "이어서 풀기";
+    session.idx = Math.max(0, Math.min(prog.idx, items.length - 1));
+    session.answers = answers;
+    session.graded = graded;
+    renderQuestion();
+    show("screen-solve");
+    saveProgress(); /* 걸러낸 무효 항목·clamp된 idx를 저장소에도 반영 */
+    return true;
   }
 
   /* ---------- 데이터 유틸 ---------- */
@@ -94,6 +148,64 @@
     t = t.replace(/([^\s(（])\s*(\(\s*[가-힣]\s*[).])/g, "$1\n$2");
     t = t.replace(/([^\s(（])\s*([ㄱ-ㅎ]\s*[).])/g, "$1\n$2");
     return t.replace(/\n{3,}/g, "\n\n").replace(/^[^\S\n]*\n+/, "");
+  }
+  /* 해설(e)을 구조화 HTML로 변환: 첫 줄 요약, 정답 사유, 선지별 분석(①~),
+     [계산 과정] 번호 목록, [핵심 개념]. 텍스트는 이스케이프 후 조립한다. */
+  function escapeHtml(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  function formatExpl(s) {
+    var lines = String(s).replace(/\r\n?/g, "\n").split("\n");
+    var html = "", mode = "body", seen = false, inOpts = false, inCalc = false;
+    function closeLists() {
+      if (inOpts) { html += "</ul>"; inOpts = false; }
+      if (inCalc) { html += "</ol>"; inCalc = false; }
+    }
+    lines.forEach(function (raw) {
+      var line = raw.trim();
+      if (!line) return;
+      if (line.indexOf("[계산 과정]") === 0) {
+        closeLists();
+        html += '<h4>계산 과정</h4>';
+        var m = line.match(/^\[계산 과정\]\s*(.*)$/);
+        if (m && m[1]) html += "<p>" + escapeHtml(m[1]) + "</p>";
+        mode = "calc"; seen = true;
+        return;
+      }
+      if (line.indexOf("[핵심 개념]") === 0) {
+        closeLists();
+        html += '<h4>핵심 개념</h4>';
+        var rest = line.slice("[핵심 개념]".length).trim();
+        if (rest) html += "<p>" + escapeHtml(rest) + "</p>";
+        mode = "body"; seen = true;
+        return;
+      }
+      if (line.indexOf("정답 사유:") === 0) {
+        closeLists();
+        html += '<h4>정답 사유</h4><p>' + escapeHtml(line.slice("정답 사유:".length).trim()) + "</p>";
+        mode = "body"; seen = true;
+        return;
+      }
+      if (mode === "calc" && /^\d+\)\s*/.test(line)) {
+        if (!inCalc) { html += "<ol>"; inCalc = true; }
+        html += "<li>" + escapeHtml(line.replace(/^\d+\)\s*/, "")) + "</li>";
+        seen = true;
+        return;
+      }
+      if (/^[①②③④⑤⑥⑦⑧⑨⑩]/.test(line)) {
+        if (inCalc) { html += "</ol>"; inCalc = false; }
+        if (!inOpts) { html += '<h4>선지별 분석</h4><ul class="expl-opts">'; inOpts = true; }
+        html += "<li>" + escapeHtml(line) + "</li>";
+        seen = true;
+        return;
+      }
+      closeLists();
+      if (!seen) { html += '<p class="expl-lead">' + escapeHtml(line) + "</p>"; }
+      else html += "<p>" + escapeHtml(line) + "</p>";
+      seen = true;
+    });
+    closeLists();
+    return html;
   }
   /* ---------- 목록 화면 ---------- */
   var state = { mode: null, level: 0, year: null, stack: [] };
@@ -206,6 +318,7 @@
     if (!items.length) return;
     session = makeSession(items);
     session.label = label;
+    clearProgress();
     renderQuestion();
     show("screen-solve");
   }
@@ -219,6 +332,9 @@
     var dataEl = $("q-data");
     if (q.d) { dataEl.textContent = formatData(q.d); dataEl.style.display = ""; }
     else { dataEl.textContent = ""; dataEl.style.display = "none"; }
+    var imgEl = $("q-img");
+    if (q.img) { imgEl.src = q.img; imgEl.alt = "표 자료 (PDF 원본 이미지)"; imgEl.style.display = ""; }
+    else { imgEl.removeAttribute("src"); imgEl.style.display = "none"; }
 
     var opts = $("q-opts");
     opts.innerHTML = "";
@@ -268,7 +384,7 @@
     fb.style.display = fb.textContent ? "" : "none";
     var expl = $("q-expl");
     if (done && sel) {
-      $("expl-body").textContent = q.e ? formatQuestion(q.e) : "해설 미제공";
+      $("expl-body").innerHTML = q.e ? formatExpl(q.e) : "해설 미제공";
       expl.classList.remove("open");
       expl.querySelector(".expl-label").textContent = "해설 보기";
       expl.style.display = "";
@@ -287,6 +403,7 @@
   function pickOption(n) {
     if (!session || session.graded[session.idx]) return;
     session.answers[session.idx] = n;
+    saveProgress();
     renderQuestion();
   }
 
@@ -299,16 +416,17 @@
     markStat(session, idx, session.answers[idx] === session.items[idx].q.a);
     /* 오답은 세션을 마치지 않아도 즉시 오답묶음에 저장한다. */
     if (session.answers[idx] !== session.items[idx].q.a) addWrong(session.items[idx].examId, session.items[idx].q.no);
+    saveProgress();
     renderQuestion();
   }
 
   function goPrev() {
     if (!session) return;
-    if (session.idx > 0) { session.idx--; renderQuestion(); }
+    if (session.idx > 0) { session.idx--; saveProgress(); renderQuestion(); }
   }
   function goNext() {
     if (!session) return;
-    if (session.idx < session.items.length - 1) { session.idx++; renderQuestion(); }
+    if (session.idx < session.items.length - 1) { session.idx++; saveProgress(); renderQuestion(); }
     else finishSession();
   }
 
@@ -378,6 +496,7 @@
     var hist = loadHistory();
     hist.unshift({ label: s.label, ok: ok, total: total, time: new Date().toISOString() });
     saveHistory(hist);
+    clearProgress();
     session = null;
     show("screen-result");
   }
@@ -432,7 +551,8 @@
     }
     $("list-back").addEventListener("click", function () { show("screen-home"); });
     $("solve-quit").addEventListener("click", function () {
-      if (confirm("풀이를 종료할까요? 채점된 오답·통계는 저장되지만, 지금 풀던 진행 상태는 저장되지 않습니다.")) {
+      if (confirm("풀이를 종료할까요? 진행 상태는 저장되어, 다시 열면 이어서 풀 수 있습니다.")) {
+        saveProgress();
         session = null;
         show("screen-home");
       }
@@ -458,6 +578,12 @@
       startSession(lastWrongs.map(function (w) { return w.it; }), "오답 재풀이");
     });
     syncHomeHints();
+    // 새로고침·종료 시에도 진행 상태가 남아 있으면 이어서 풀이
+    window.addEventListener("beforeunload", saveProgress);
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) saveProgress();
+    });
+    restoreProgress();
   }
 
   init();
